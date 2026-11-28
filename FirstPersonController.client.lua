@@ -54,32 +54,51 @@ local function applyMouseMode()
 	end
 end
 
+local characterParts = {}
+local characterConnection
+
 local function makeBodyVisible(character)
-	local function updatePart(instance)
+	characterParts = {}
+
+	if characterConnection then
+		characterConnection:Disconnect()
+		characterConnection = nil
+	end
+
+	local function registerPart(instance)
 		if not instance:IsA("BasePart") then
 			return
 		end
 
-		-- Keep the head hidden locally so the camera does not sit inside it.
-		-- The torso, arms, and legs remain visible for the parasite animations.
-		if instance.Name == "Head" then
-			instance.LocalTransparencyModifier = 1
-		elseif instance.Parent and instance.Parent:IsA("Accessory") then
-			-- Avoid hats/accessories filling the first-person camera.
-			instance.LocalTransparencyModifier = 1
-		else
-			instance.LocalTransparencyModifier = 0
-		end
+		table.insert(characterParts, instance)
 	end
 
 	for _, descendant in ipairs(character:GetDescendants()) do
-		updatePart(descendant)
+		registerPart(descendant)
 	end
 
-	character.DescendantAdded:Connect(function(descendant)
-		updatePart(descendant)
-	end)
+	characterConnection = character.DescendantAdded:Connect(registerPart)
 end
+
+-- Roblox's default first-person camera can change LocalTransparencyModifier
+-- during its camera update. Apply our visibility settings immediately after it.
+RunService:BindToRenderStep(
+	"KeepFirstPersonBodyVisible",
+	Enum.RenderPriority.Camera.Value + 1,
+	function()
+		for index = #characterParts, 1, -1 do
+			local part = characterParts[index]
+
+			if not part.Parent then
+				table.remove(characterParts, index)
+			elseif part.Name == "Head" or part.Parent:IsA("Accessory") then
+				part.LocalTransparencyModifier = 1
+			else
+				part.LocalTransparencyModifier = 0
+			end
+		end
+	end
+)
 
 local function onCharacterAdded(character)
 	mouseUnlocked = false
