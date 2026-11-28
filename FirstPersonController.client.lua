@@ -1,8 +1,8 @@
 -- FIRST PERSON CONTROLLER
 -- Place this LocalScript in StarterPlayer > StarterPlayerScripts.
--- Current behavior: first person is always forced (there is no lobby yet).
+-- Press V to toggle between first person and third person.
 -- Press LeftAlt to toggle between a locked mouse and an unlocked mouse.
--- The small dot replaces the normal Roblox mouse icon in both modes.
+-- The small dot replaces the normal Roblox mouse icon in both camera modes.
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -10,12 +10,24 @@ local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 local TOGGLE_KEY = Enum.KeyCode.LeftAlt
+local CAMERA_TOGGLE_KEY = Enum.KeyCode.V
 local DOT_SIZE = 5
 
--- Keep the camera in first person for the current prototype.
-player.CameraMode = Enum.CameraMode.LockFirstPerson
-player.CameraMinZoomDistance = 0.5
-player.CameraMaxZoomDistance = 0.5
+local isFirstPerson = true
+
+local function applyCameraMode()
+	if isFirstPerson then
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+		player.CameraMinZoomDistance = 0.5
+		player.CameraMaxZoomDistance = 0.5
+	else
+		player.CameraMode = Enum.CameraMode.Classic
+		player.CameraMinZoomDistance = 5
+		player.CameraMaxZoomDistance = 12
+	end
+end
+
+applyCameraMode()
 
 local mouseUnlocked = false
 
@@ -91,7 +103,7 @@ RunService:BindToRenderStep(
 
 			if not part.Parent then
 				table.remove(characterParts, index)
-			elseif part.Name == "Head" or part.Parent:IsA("Accessory") then
+			elseif isFirstPerson and (part.Name == "Head" or part.Parent:IsA("Accessory")) then
 				part.LocalTransparencyModifier = 1
 			else
 				part.LocalTransparencyModifier = 0
@@ -102,9 +114,8 @@ RunService:BindToRenderStep(
 
 local function onCharacterAdded(character)
 	mouseUnlocked = false
-	player.CameraMode = Enum.CameraMode.LockFirstPerson
-	player.CameraMinZoomDistance = 0.5
-	player.CameraMaxZoomDistance = 0.5
+	isFirstPerson = true
+	applyCameraMode()
 
 	makeBodyVisible(character)
 	applyMouseMode()
@@ -124,6 +135,9 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if input.KeyCode == TOGGLE_KEY then
 		mouseUnlocked = not mouseUnlocked
 		applyMouseMode()
+	elseif input.KeyCode == CAMERA_TOGGLE_KEY then
+		isFirstPerson = not isFirstPerson
+		applyCameraMode()
 	end
 end)
 
